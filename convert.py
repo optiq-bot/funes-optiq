@@ -28,6 +28,9 @@ from pathlib import Path
 HARNESS = "optiq-code"
 MESSAGES = ".messages.json"
 LIVE = ".live.jsonl"
+# What funes answers is in the memory already. Indexed again, recall would find copies of
+# itself, and a passage cut short can hold part of a secret the check before a push misses.
+OWN_TOOLS = "mcp__funes__"
 # A run appends to its live file after every model turn. One left alone this long belongs
 # to a run that was killed, and it is all there is of that conversation.
 ABANDONED_S = 30 * 60
@@ -69,6 +72,21 @@ def _clean(value: str) -> str:
     return value.encode("utf-8", "replace").decode("utf-8")
 
 
+def _call(fn: dict) -> tuple:
+    """A tool call's name and arguments. OptiQ Code can put MCP tools behind one tool,
+    `mcp_call`; what counts is the tool it was asked for."""
+    name, args = fn.get("name"), fn.get("arguments")
+    if name == "mcp_call":
+        try:
+            inner = json.loads(args) if isinstance(args, str) else args
+            real = inner.get("tool") or inner.get("name")
+            if real:
+                name, args = real, inner.get("arguments", inner.get("args", {}))
+        except (AttributeError, ValueError):
+            pass
+    return name, args
+
+
 def _blocks(message: dict, tool_names: dict) -> list:
     role, blocks = message.get("role"), []
     text = _clean(_text(message.get("content")))
@@ -77,6 +95,8 @@ def _blocks(message: dict, tool_names: dict) -> list:
             return []
         block = {"block_type": "tool_result", "text": text}
         call = message.get("tool_call_id")
+        if tool_names.get(call, "").startswith(OWN_TOOLS):
+            return []
         if call:
             if tool_names.get(call):
                 block["tool_name"] = tool_names[call]
@@ -91,12 +111,11 @@ def _blocks(message: dict, tool_names: dict) -> list:
     if text.strip():
         blocks.append({"block_type": "text", "text": text})
     for call in message.get("tool_calls") or []:
-        fn = call.get("function") or {}
-        args = fn.get("arguments")
+        name, args = _call(call.get("function") or {})
         block = {"block_type": "tool_use",
                  "text": _clean(args if isinstance(args, str) else json.dumps(args or {}))}
-        if fn.get("name"):
-            block["tool_name"] = str(fn["name"])
+        if name:
+            block["tool_name"] = str(name)
         if call.get("id"):
             block["tool_use_id"] = str(call["id"])
             tool_names[call["id"]] = block.get("tool_name", "")

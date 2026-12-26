@@ -40,7 +40,7 @@ The first search downloads a ranking model of about 600 MB, which can take longe
 funes recall "anything"
 ```
 
-OptiQ Code asks before it uses these tools, and does not offer them in plan mode, because funes does not mark them as read-only.
+In the terminal app, OptiQ Code asks before it uses these tools. It does not offer them in plan mode. Both are because funes does not mark the tools as read-only yet ([funes#339](https://github.com/huggingface/funes/issues/339)).
 
 To take it out:
 
@@ -61,10 +61,11 @@ Headless runs (`optiq code launch -p`) are indexed the same way. If a run is kil
 ## What gets indexed
 
 - Your requests, the model's answers and reasoning, tool calls and tool output. Not the system prompt.
+- What the model searched for in funes, but not what funes answered. That is in your memory already, and indexing it again would fill searches with copies.
 - The project folder, the model that wrote each answer, and times taken from OptiQ Code's own logs.
 - When a session is compacted or rewound, turns already converted stay as they were and new ones are added after them.
 
-Sessions can contain anything your tools printed. Read funes's [notes on publishing](https://github.com/huggingface/funes/blob/main/docs/push.md) before you share a memory.
+Sessions can contain anything your tools printed. If the check finds a credential, funes holds back the parts of the session that contain it, publishes the rest, and says so in the log; `funes scrub` redacts them. Read funes's [notes on publishing](https://github.com/huggingface/funes/blob/main/docs/push.md) before you share a memory.
 
 ## Settings
 
@@ -85,7 +86,7 @@ funes index --check /tmp/turns
 python3 -m unittest discover test
 ```
 
-The tests use a stand-in for `funes` and temporary folders. Version 0.1.0 was also checked by hand with funes 1.15.0 and OptiQ 0.9.2.
+The tests use a stand-in for `funes` and temporary folders. Version 0.1.0 was also checked by hand with funes 1.15.0 and OptiQ 0.9.2, including publishing to a private memory on the Hub.
 
 ## Compatibility
 

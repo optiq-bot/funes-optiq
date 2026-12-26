@@ -97,6 +97,29 @@ class Convert(Base):
             self.assertEqual(t["seq"], i)
             self.assertNotIn(":", t["turn_uuid"])
 
+    def test_what_funes_answers_is_not_indexed_again(self):
+        def call(cid, name, args):
+            return {"role": "assistant", "content": "", "tool_calls": [
+                {"id": cid, "type": "function",
+                 "function": {"name": name, "arguments": json.dumps(args)}}]}
+        ask = {"query": "date parser"}
+        self.save([
+            {"role": "user", "content": "GOAL:\nfix the date parser"},
+            call("a", "mcp__funes__recall", ask), {"role": "tool", "tool_call_id": "a", "content": "OLD"},
+            call("b", "mcp_call", {"tool": "mcp__funes__recall", "arguments": ask}),
+            {"role": "tool", "tool_call_id": "b", "content": "OLD"},
+            call("c", "mcp_call", {"tool": "mcp__other__find", "arguments": ask}),
+            {"role": "tool", "tool_call_id": "c", "content": "NEW"},
+            call("d", "mcp_call", "not an object"), {"role": "tool", "tool_call_id": "d", "content": "ERROR"},
+        ])
+        self.assertEqual(self.sweep(), (1, []))
+        blocks = [b for t in self.turns() for b in t["blocks"]]
+        self.assertEqual([(b.get("tool_name"), json.loads(b["text"])) for b in blocks
+                          if b["block_type"] == "tool_use"],
+                         [("mcp__funes__recall", ask)] * 2
+                         + [("mcp__other__find", ask), ("mcp_call", "not an object")])
+        self.assertEqual([b["text"] for b in blocks if b["block_type"] == "tool_result"], ["NEW", "ERROR"])
+
     def test_more_messages_leave_the_first_turns_as_they_were(self):
         self.save(CHAT, age=60)
         self.sweep()
