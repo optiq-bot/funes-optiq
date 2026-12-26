@@ -34,6 +34,14 @@ Publishing also needs [TruffleHog](https://github.com/trufflesecurity/trufflehog
 
 Start `optiq code` as usual and ask about earlier work, for example "what did we decide about the date parser last week?".
 
+The first search downloads a ranking model of about 600 MB, which can take longer than the two minutes OptiQ Code gives a tool. Run one search yourself first and it will be ready:
+
+```bash
+funes recall "anything"
+```
+
+OptiQ Code asks before it uses these tools, and does not offer them in plan mode, because funes does not mark them as read-only.
+
 To take it out:
 
 ```bash
@@ -77,7 +85,7 @@ funes index --check /tmp/turns
 python3 -m unittest discover test
 ```
 
-The tests use a stand-in for `funes` and temporary folders.
+The tests use a stand-in for `funes` and temporary folders. Version 0.1.0 was also checked by hand with funes 1.15.0 and OptiQ 0.9.2.
 
 ## Compatibility
 
