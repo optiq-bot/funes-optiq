@@ -1,0 +1,18 @@
+#!/bin/sh
+# funes's OptiQ Code integration: `setup add [MEMORY]` and `setup remove`, run by `funes add`.
+# The work is in setup.py, run by the Python that OptiQ itself is installed in.
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+# The interpreter named on the first line of the `optiq` command, else any python3.
+python=""
+if optiq=$(command -v optiq 2>/dev/null); then
+    python=$(sed -n '1s/^#! *\(.*python[0-9.]*\) *$/\1/p' "$optiq" 2>/dev/null || true)
+fi
+[ -n "$python" ] && [ -x "$python" ] || python=$(command -v python3 || true)
+if [ -z "$python" ]; then
+    echo "funes's OptiQ Code integration needs OptiQ installed: pip install 'mlx-optiq[mcp]'" >&2
+    exit 1
+fi
+exec "$python" "$HERE/setup.py" "$@"
